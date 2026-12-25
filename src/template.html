@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>去码头整点薯条 · 3D 海鸥互动</title>
+  <style>/*__INLINE_CSS__*/</style>
+</head>
+<body>
+  <div id="scene-container"></div>
+
+  <!-- Minimal live Beijing time & weather HUD -->
+  <header class="hud-top">
+    <div class="hud-left">
+      <div class="glass-pill env-pill" title="已自动同步北京真实时间与实况天气">
+        <span class="sync-dot live"></span>
+        <span id="hud-time" class="hud-time">北京 --:--:--</span>
+        <span class="divider">·</span>
+        <span id="hud-weather-icon">⛅</span>
+        <span id="hud-weather-text">同步中</span>
+        <span id="hud-temp" class="hud-temp"></span>
+        <span class="divider sun-meta-sep">·</span>
+        <span id="hud-sun-meta" class="sun-meta">实时同步</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="glass-pill stats-pill" title="当前薯条数量与投喂记录">
+        <span>🍟</span>
+        <span id="fries-count-label">16/16</span>
+        <span class="divider">·</span>
+        <span>已投喂 <strong id="eaten-count-label">0</strong></span>
+      </div>
+      <button id="btn-audio" class="glass-pill icon-pill" type="button" title="开启/关闭海浪与海鸥声效">
+        <span id="audio-icon">🔇</span>
+        <span class="audio-label" id="audio-label">声音</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating event toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Bottom action bar -->
+  <footer class="hud-bottom">
+    <div class="hint-text">鼠标移动/拖拽环顾海面 · 空格键伸出或收起薯条 · 时间与天气随北京实时自动变化</div>
+    <div class="action-bar glass-panel">
+      <button id="btn-toggle-fries" class="action-btn primary active" type="button">
+        <span class="btn-icon">🍟</span>
+        <span id="btn-toggle-fries-text">收起薯条</span>
+      </button>
+
+      <div class="seg-group" role="group" aria-label="持握模式">
+        <button id="btn-mode-box" class="seg-btn active" type="button">整盒</button>
+        <button id="btn-mode-single" class="seg-btn" type="button">单根</button>
+      </div>
+
+      <button id="btn-refill" class="action-btn" type="button" title="重新装满一盒热乎的薯条">
+        <span class="btn-icon">✨</span>
+        <span>补满薯条</span>
+      </button>
+    </div>
+  </footer>
+
+  <script>/*__INLINE_JS__*/</script>
+</body>
+</html>

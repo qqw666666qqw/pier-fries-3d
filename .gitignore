@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+*.log
+public/audio/*.wav
+public/audio/*.ogg
+public/audio/*.mp3
+public/gull-preview.html
+public/js/gullModel.js
+gull-model-sheet.png
+gull-model-animation.gif

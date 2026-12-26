@@ -138,6 +138,8 @@ export class HandFriesRig {
     this.singleFryCooldown = 0;
     this.swayX = 0;
     this.swayY = 0;
+    this.selfEatTimer = 0;
+    this.selfEatDuration = 0.72;
 
     this.root = new THREE.Group();
     this.camera.add(this.root);
@@ -155,6 +157,7 @@ export class HandFriesRig {
     this._buildArmAndHand();
     this._buildFriesCarton();
     this._buildSingleFry();
+    this._buildSelfEatCrumbs();
   }
 
   _buildArmAndHand() {
@@ -450,6 +453,71 @@ export class HandFriesRig {
     return { worldPos: pos, remaining: this.friesRemaining };
   }
 
+  _buildSelfEatCrumbs() {
+    // Delicate golden crispy fry crumbs ONLY spawned when the player eats a fry themselves!
+    this.crumbs = [];
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffd24c, roughness: 0.62 });
+    for (let i = 0; i < 32; i++) {
+      const s = 0.0042 + Math.random() * 0.0042;
+      const geo = new THREE.BoxGeometry(s, s * 0.85, s * 1.15);
+      const m = new THREE.Mesh(geo, mat);
+      m.visible = false;
+      this.camera.add(m);
+      this.crumbs.push({
+        mesh: m,
+        vel: new THREE.Vector3(),
+        rotVel: new THREE.Vector3(),
+        life: 0,
+      });
+    }
+  }
+
+  eatOneMyself() {
+    if (this.friesRemaining <= 0) return null;
+    if (!this.extended) this.extended = true;
+
+    const avail = this.fries.find((f) => f.available);
+    if (avail) {
+      avail.available = false;
+      avail.mesh.visible = false;
+    }
+    this.friesRemaining = Math.max(0, this.friesRemaining - 1);
+
+    if (this.mode === 'single') {
+      this.singleFryMesh.visible = false;
+      if (this.friesRemaining > 0) {
+        this.singleFryCooldown = 0.75;
+      }
+    }
+
+    // Trigger first-person bring-to-mouth bite animation + crisp golden crumb burst!
+    this.selfEatTimer = this.selfEatDuration;
+    this.recoilVel = 0.42;
+
+    for (const c of this.crumbs) {
+      c.mesh.visible = true;
+      // Spawn near lower-center front of camera (mouth / bite zone!)
+      c.mesh.position.set(
+        (Math.random() - 0.5) * 0.14,
+        -0.06 + (Math.random() - 0.5) * 0.06,
+        -0.36 + (Math.random() - 0.5) * 0.08
+      );
+      c.life = 0.62 + Math.random() * 0.45;
+      c.vel.set(
+        (Math.random() - 0.5) * 0.52,
+        0.18 + Math.random() * 0.34,
+        -0.12 - Math.random() * 0.25
+      );
+      c.rotVel.set(
+        (Math.random() - 0.5) * 14,
+        (Math.random() - 0.5) * 14,
+        (Math.random() - 0.5) * 14
+      );
+    }
+
+    return { remaining: this.friesRemaining };
+  }
+
   update(dt, elapsed, lookDeltaX = 0, lookDeltaY = 0) {
     const target = this.extended ? 1.0 : 0.0;
     this.extendProgress += (target - this.extendProgress) * Math.min(1, dt * 6.5);
@@ -474,15 +542,35 @@ export class HandFriesRig {
     const breathY = Math.sin(elapsed * 1.9) * 0.006;
     const breathX = Math.cos(elapsed * 1.3) * 0.004;
 
+    // Smooth bring-toward-mouth self-eating curve
+    let eatLift = 0;
+    if (this.selfEatTimer > 0) {
+      this.selfEatTimer = Math.max(0, this.selfEatTimer - dt);
+      const progress = 1 - this.selfEatTimer / this.selfEatDuration;
+      eatLift = Math.sin(progress * Math.PI);
+    }
+
     this.armPivot.position.set(
-      THREE.MathUtils.lerp(-0.22, 0.0, eased) + breathX + this.swayX,
-      THREE.MathUtils.lerp(-0.56, 0.0, eased) + breathY + this.recoil * 0.12 + this.swayY,
-      THREE.MathUtils.lerp(0.18, 0.0, eased) - this.recoil * 0.06
+      THREE.MathUtils.lerp(-0.22, 0.0, eased) + breathX + this.swayX + eatLift * 0.09,
+      THREE.MathUtils.lerp(-0.56, 0.0, eased) + breathY + this.recoil * 0.12 + this.swayY + eatLift * 0.08,
+      THREE.MathUtils.lerp(0.18, 0.0, eased) - this.recoil * 0.06 + eatLift * 0.32
     );
     this.armPivot.rotation.set(
-      THREE.MathUtils.lerp(-0.62, 0.0, eased) + this.recoil * 0.35,
+      THREE.MathUtils.lerp(-0.62, 0.0, eased) + this.recoil * 0.35 + eatLift * 0.24,
       this.swayX * 0.45,
-      THREE.MathUtils.lerp(0.32, 0.0, eased) + Math.sin(elapsed * 1.2) * 0.015
+      THREE.MathUtils.lerp(0.32, 0.0, eased) + Math.sin(elapsed * 1.2) * 0.015 - eatLift * 0.14
     );
+
+    // Update self-eat golden crispy crumb particles
+    for (const c of this.crumbs) {
+      if (c.life <= 0) continue;
+      c.life -= dt;
+      c.vel.y -= 1.45 * dt;
+      c.mesh.position.addScaledVector(c.vel, dt);
+      c.mesh.rotation.x += c.rotVel.x * dt;
+      c.mesh.rotation.y += c.rotVel.y * dt;
+      c.mesh.rotation.z += c.rotVel.z * dt;
+      if (c.life <= 0) c.mesh.visible = false;
+    }
   }
 }

@@ -188,6 +188,41 @@ export class CoastalAudio {
     }
   }
 
+  // Playful subtle crispy crunch when the player eats a fry themselves!
+  playSelfCrunch() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const sr = this.ctx.sampleRate;
+    const dur = 0.24;
+    const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+    const data = buf.getChannelData(0);
+    // 3 tiny crispy crackle bursts ("咔-嚓-嚓")
+    const spikes = [0.02, 0.085, 0.145];
+    for (let i = 0; i < data.length; i++) {
+      const t = i / sr;
+      let env = 0;
+      for (const s of spikes) {
+        const dt = t - s;
+        if (dt >= 0 && dt < 0.045) {
+          env += Math.exp(-dt * 75) * (0.65 + 0.35 * Math.sin(dt * 420));
+        }
+      }
+      data[i] = (Math.random() * 2 - 1) * env * 0.65;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1850;
+    bp.Q.value = 0.9;
+    const g = this.ctx.createGain();
+    g.gain.value = 0.65;
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
+  }
+
   update(dt, atmo) {
     if (!this.enabled || !this.ctx || !this.loaded) return;
 

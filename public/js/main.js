@@ -29,6 +29,7 @@ const btnToggleFries = document.getElementById('btn-toggle-fries');
 const btnToggleFriesText = document.getElementById('btn-toggle-fries-text');
 const btnModeBox = document.getElementById('btn-mode-box');
 const btnModeSingle = document.getElementById('btn-mode-single');
+const btnEatSelf = document.getElementById('btn-eat-self');
 const btnRefill = document.getElementById('btn-refill');
 const btnGuestbook = document.getElementById('btn-guestbook');
 const guestbookModal = document.getElementById('guestbook-modal');
@@ -369,6 +370,24 @@ btnModeSingle.addEventListener('click', () => {
   updateFriesButtonUI();
 });
 
+function handleSelfEat() {
+  const res = handFries.eatOneMyself();
+  if (!res) {
+    showToast('薯条空啦！先点「补满薯条」再来一盒 🍟');
+    return;
+  }
+  updateFriesButtonUI();
+  updateFriesHud(res.remaining);
+  audio.playSelfCrunch();
+  if (res.remaining === 0) {
+    showToast('咔嚓！最后一根薯条被你自己吃掉啦 😋 点「补满薯条」继续', 3200);
+  } else {
+    showToast(`咔嚓！自己偷吃了一根热乎薯条 😋 还剩 ${res.remaining} 根`, 2000);
+  }
+}
+
+btnEatSelf.addEventListener('click', handleSelfEat);
+
 btnRefill.addEventListener('click', () => {
   handFries.refill();
   if (!handFries.extended) {
@@ -534,6 +553,8 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key === 'r' || e.key === 'R') {
     handFries.refill();
     updateFriesHud();
+  } else if (e.key === 'e' || e.key === 'E') {
+    handleSelfEat();
   }
 });
 

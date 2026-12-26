@@ -43,6 +43,45 @@ const btnGbGithub = document.getElementById('btn-gb-github');
 const gbSyncStatus = document.getElementById('gb-sync-status');
 const gbList = document.getElementById('gb-list');
 const toastEl = document.getElementById('toast');
+const hudInteractiveEls = document.querySelectorAll('.hud-left, .hud-right, .action-bar');
+
+// Auto-hide HUD when idle (reappear smoothly on mouse/touch/key activity)
+const HUD_IDLE_MS = 3500;
+let hudIdleTimer = null;
+let isHoveringHud = false;
+
+function scheduleHudHide(delayMs = HUD_IDLE_MS) {
+  if (hudIdleTimer) clearTimeout(hudIdleTimer);
+  hudIdleTimer = setTimeout(() => {
+    const modalOpen = guestbookModal && !guestbookModal.classList.contains('hidden');
+    if (!isHoveringHud && !modalOpen) {
+      document.body.classList.add('hud-idle');
+    }
+  }, delayMs);
+}
+
+function wakeHud(delayMs = HUD_IDLE_MS) {
+  document.body.classList.remove('hud-idle');
+  scheduleHudHide(delayMs);
+}
+
+for (const el of hudInteractiveEls) {
+  el.addEventListener('pointerenter', () => {
+    isHoveringHud = true;
+    document.body.classList.remove('hud-idle');
+    if (hudIdleTimer) clearTimeout(hudIdleTimer);
+  });
+  el.addEventListener('pointerleave', () => {
+    isHoveringHud = false;
+    scheduleHudHide(HUD_IDLE_MS);
+  });
+}
+
+window.addEventListener('pointermove', () => wakeHud(), { passive: true });
+window.addEventListener('pointerdown', () => wakeHud(), { passive: true });
+window.addEventListener('touchstart', () => wakeHud(), { passive: true });
+window.addEventListener('keydown', () => wakeHud());
+scheduleHudHide(4200);
 
 // App state (100% real-world Beijing time & weather automatic sync)
 const state = {
@@ -280,10 +319,13 @@ btnAudio.addEventListener('click', () => {
 function openGuestbookModal() {
   guestbookModal.classList.remove('hidden');
   renderGuestbookList(guestbook.getAllMessages());
+  document.body.classList.remove('hud-idle');
+  if (hudIdleTimer) clearTimeout(hudIdleTimer);
 }
 
 function closeGuestbookModal() {
   guestbookModal.classList.add('hidden');
+  scheduleHudHide(HUD_IDLE_MS);
 }
 
 btnGuestbook.addEventListener('click', openGuestbookModal);

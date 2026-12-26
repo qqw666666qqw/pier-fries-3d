@@ -55,6 +55,17 @@ body {
   gap: 12px;
   pointer-events: none;
   z-index: 20;
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+body.hud-idle .hud-top {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+body.hud-idle .hud-top .hud-left,
+body.hud-idle .hud-top .hud-right {
+  pointer-events: none;
 }
 
 .hud-left,
@@ -281,6 +292,16 @@ input[type="range"] {
   gap: 10px;
   pointer-events: none;
   z-index: 20;
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+body.hud-idle .hud-bottom {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+body.hud-idle .hud-bottom .action-bar {
+  pointer-events: none;
 }
 
 .hint-text {

@@ -6,22 +6,22 @@ export const GITHUB_ISSUE_NUMBER = 1;
 export const GITHUB_ISSUE_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${GITHUB_ISSUE_NUMBER}`;
 export const GITHUB_COMMENTS_API = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues/${GITHUB_ISSUE_NUMBER}/comments?per_page=100`;
 
-const LOCAL_MSGS_KEY = 'pier_fries_local_messages_v1';
+const LOCAL_MSGS_KEY = 'pier_fries_my_messages_v2';
+const DRAFT_KEY = 'pier_fries_draft_v2';
 const REMOTE_CACHE_KEY = 'pier_fries_remote_cache_v1';
 const REMOTE_CACHE_TTL_MS = 90_000;
 
 const FALLBACK_MESSAGES = [
-  { id: 'fb1', text: '去码头整点薯条吧，愿今天的海风吹走所有烦恼 🍟🌊', author: '码头守护鸥', source: 'default' },
-  { id: 'fb2', text: '给陌生人分一根热乎乎的薯条，今天也要开心呀！', author: '海边旅人', source: 'default' },
-  { id: 'fb3', text: '摩天轮慢慢转，海鸥在等你举起薯条呢 🕊️✨', author: '栈桥来信', source: 'default' },
-  { id: 'fb4', text: '听见海浪哗哗退去的声音了吗？慢下来歇一会儿吧', author: '匿名游客', source: 'default' },
+  { id: 'fb1', text: '去码头整点薯条吧，愿今天的海风吹走所有烦恼 🍟🌊', author: '码头守护鸥', githubLogin: '', source: 'default' },
+  { id: 'fb2', text: '给陌生人分一根热乎乎的薯条，今天也要开心呀！', author: '海边旅人', githubLogin: '', source: 'default' },
+  { id: 'fb3', text: '听见海浪慢慢退去的声音了吗？今晚的极光很温柔', author: '栈桥来信', githubLogin: '', source: 'default' },
 ];
 
 function cleanText(raw, maxLen = 68) {
   if (!raw || typeof raw !== 'string') return '';
   const stripped = raw
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '') // strip markdown images
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // keep markdown link text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[`*_>#]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -33,11 +33,11 @@ function parseCommentToMessage(comment) {
   const rawBody = cleanText(comment?.body || '', 68);
   if (!rawBody) return null;
 
-  let author = comment?.user?.login ? `@${comment.user.login}` : '海边旅人';
+  const githubLogin = comment?.user?.login || '';
+  let author = githubLogin ? `@${githubLogin}` : '海边旅人';
   let text = rawBody;
 
-  // Optional "昵称：留言内容" convenience syntax
-  const customNick = rawBody.match(/^([^：:\s]{1,12})[：:]\s*(.{2,})$/);
+  const customNick = rawBody.match(/^([^：:@\s]{1,12})[：:]\s*(.{2,})$/);
   if (customNick) {
     author = customNick[1];
     text = customNick[2];
@@ -47,59 +47,85 @@ function parseCommentToMessage(comment) {
     id: `gh_${comment.id}`,
     text,
     author,
+    githubLogin,
     source: 'github',
     createdAt: comment.created_at || '',
   };
 }
 
 export class GuestbookBubbleManager {
-  constructor(layerEl, onCountChange = null) {
+  constructor(layerEl, { onStateChange = null, onReplyRequest = null } = {}) {
     this.layerEl = layerEl;
-    this.onCountChange = onCountChange;
+    this.onStateChange = onStateChange;
+    this.onReplyRequest = onReplyRequest;
 
     this.remoteMessages = [];
-    this.localMessages = this._loadLocalMessages();
+    this.myMessages = this._loadMyMessages();
     this.priorityQueue = [];
     this.shuffleBag = [];
     this.lastPickedId = null;
 
-    // Active 3D-tracked floating speech bubbles: Map<bird, bubbleRecord>
     this.activeBubbles = new Map();
     this.maxConcurrentBubbles = 2;
     this._tmpVec = new THREE.Vector3();
   }
 
-  _loadLocalMessages() {
+  _loadMyMessages() {
     try {
       const raw = localStorage.getItem(LOCAL_MSGS_KEY);
       const arr = JSON.parse(raw || '[]');
-      return Array.isArray(arr) ? arr.slice(0, 40) : [];
+      return Array.isArray(arr) ? arr.slice(0, 50) : [];
     } catch {
       return [];
     }
   }
 
-  _saveLocalMessages() {
+  _saveMyMessages() {
     try {
-      localStorage.setItem(LOCAL_MSGS_KEY, JSON.stringify(this.localMessages.slice(0, 40)));
+      localStorage.setItem(LOCAL_MSGS_KEY, JSON.stringify(this.myMessages.slice(0, 50)));
     } catch {
-      // ignore storage quota error
+      // ignore storage errors
     }
   }
 
-  getAllMessages() {
-    const combined = [...this.localMessages, ...this.remoteMessages];
-    if (combined.length > 0) return combined;
-    return FALLBACK_MESSAGES;
+  saveDraft(author, text) {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ author: author || '', text: text || '' }));
+    } catch {
+      // ignore
+    }
   }
 
-  getDisplayCount() {
-    return this.localMessages.length + this.remoteMessages.length;
+  loadDraft() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      const parsed = JSON.parse(raw || '{}');
+      return { author: parsed.author || '', text: parsed.text || '' };
+    } catch {
+      return { author: '', text: '' };
+    }
   }
 
-  _notifyCount() {
-    if (this.onCountChange) {
-      this.onCountChange(this.getDisplayCount(), this.getAllMessages());
+  getMyMessages() {
+    return this.myMessages;
+  }
+
+  _getMysteryPool() {
+    const combined = [...this.remoteMessages, ...this.myMessages];
+    return combined.length > 0 ? combined : FALLBACK_MESSAGES;
+  }
+
+  getMysteryPoolCount() {
+    return this.remoteMessages.length + this.myMessages.length;
+  }
+
+  _notify() {
+    if (this.onStateChange) {
+      this.onStateChange({
+        myMessages: this.myMessages,
+        remoteCount: this.remoteMessages.length,
+        totalCount: this.getMysteryPoolCount(),
+      });
     }
   }
 
@@ -111,12 +137,12 @@ export class GuestbookBubbleManager {
           const cached = JSON.parse(cachedRaw);
           if (cached?.ts && Date.now() - cached.ts < REMOTE_CACHE_TTL_MS && Array.isArray(cached.items)) {
             this.remoteMessages = cached.items;
-            this._notifyCount();
+            this._notify();
             return { ok: true, cached: true, count: this.remoteMessages.length };
           }
         }
       } catch {
-        // ignore cache parse errors
+        // ignore
       }
     }
 
@@ -131,7 +157,6 @@ export class GuestbookBubbleManager {
         const msg = parseCommentToMessage(item);
         if (msg) parsed.push(msg);
       }
-      // Newest first for the wall display
       parsed.reverse();
       this.remoteMessages = parsed;
       try {
@@ -140,32 +165,42 @@ export class GuestbookBubbleManager {
         // ignore
       }
       this.shuffleBag = [];
-      this._notifyCount();
+      this._notify();
       return { ok: true, cached: false, count: parsed.length };
     } catch (err) {
-      console.warn('Guestbook GitHub sync fallback:', err);
-      this._notifyCount();
+      console.warn('Mystery guestbook sync fallback:', err);
+      this._notify();
       return { ok: false, error: String(err?.message || err) };
     }
   }
 
-  addLocalMessage(textRaw, authorRaw = '') {
+  addMyMessage(textRaw, authorRaw = '', replyToMsg = null) {
     const text = cleanText(textRaw, 64);
     if (!text) return null;
-    const author = cleanText(authorRaw, 14) || '码头旅人';
+    const author = cleanText(authorRaw, 14) || '我';
     const entry = {
-      id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: `my_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       text,
       author,
-      source: 'local',
+      githubLogin: '',
+      source: replyToMsg ? 'reply' : 'local',
+      replyToAuthor: replyToMsg ? replyToMsg.author : '',
+      replyToText: replyToMsg ? replyToMsg.text : '',
       createdAt: new Date().toISOString(),
     };
-    this.localMessages.unshift(entry);
-    this._saveLocalMessages();
-    // Queue immediately so the very next gull visiting your fries delivers it!
+    this.myMessages.unshift(entry);
+    this._saveMyMessages();
     this.priorityQueue.push(entry);
-    this._notifyCount();
+    this._notify();
     return entry;
+  }
+
+  deleteMyMessage(id) {
+    this.myMessages = this.myMessages.filter((m) => m.id !== id);
+    this.priorityQueue = this.priorityQueue.filter((m) => m.id !== id);
+    this.shuffleBag = this.shuffleBag.filter((m) => m.id !== id);
+    this._saveMyMessages();
+    this._notify();
   }
 
   pickNextMessage() {
@@ -175,7 +210,7 @@ export class GuestbookBubbleManager {
       return next;
     }
 
-    const pool = this.getAllMessages();
+    const pool = this._getMysteryPool();
     if (!pool.length) return null;
 
     if (this.shuffleBag.length === 0) {
@@ -184,7 +219,6 @@ export class GuestbookBubbleManager {
         const j = Math.floor(Math.random() * (i + 1));
         [this.shuffleBag[i], this.shuffleBag[j]] = [this.shuffleBag[j], this.shuffleBag[i]];
       }
-      // Avoid repeating the exact same message across bag boundary
       if (this.shuffleBag.length > 1 && this.shuffleBag[0].id === this.lastPickedId) {
         const swap = this.shuffleBag.shift();
         this.shuffleBag.push(swap);
@@ -196,23 +230,22 @@ export class GuestbookBubbleManager {
     return picked;
   }
 
-  /**
-   * Attach or refresh a smooth 3D-tracked speech bubble floating above a seagull eating fries!
-   */
-  showBubbleOnBird(bird, durationSec = 4.6, forceReplace = false) {
-    if (!bird || !this.layerEl) return;
+  maybeShowBubbleOnBird(bird, { probability = 0.48, durationSec = 5.6, forceReplace = false } = {}) {
+    if (!bird || !this.layerEl) return false;
 
     const existing = this.activeBubbles.get(bird);
-    if (existing && !forceReplace) return;
+    if (existing && !forceReplace) return false;
+    if (!existing && this.activeBubbles.size >= this.maxConcurrentBubbles) return false;
 
-    if (!existing && this.activeBubbles.size >= this.maxConcurrentBubbles) {
-      return; // Keep screen clean & easy to read when a big flock arrives
+    if (this.priorityQueue.length === 0 && Math.random() > probability) {
+      return false;
     }
 
     const msg = this.pickNextMessage();
-    if (!msg) return;
+    if (!msg) return false;
 
     if (existing) {
+      existing.msg = msg;
       this._populateBubbleElement(existing.el, msg);
       existing.life = durationSec;
       existing.maxLife = durationSec;
@@ -220,27 +253,56 @@ export class GuestbookBubbleManager {
       existing.el.classList.remove('pop');
       void existing.el.offsetWidth;
       existing.el.classList.add('pop');
-      return;
+      return true;
     }
 
-    const el = document.createElement('div');
+    const el = document.createElement('button');
+    el.type = 'button';
     el.className = 'gull-bubble pop';
+    el.title = '点击回复这封海鸥来信';
     this._populateBubbleElement(el, msg);
-    this.layerEl.appendChild(el);
 
-    this.activeBubbles.set(bird, {
+    const rec = {
       bird,
+      msg,
       el,
       life: durationSec,
       maxLife: durationSec,
       screenX: window.innerWidth * 0.5,
       screenY: window.innerHeight * 0.35,
       initialized: false,
+    };
+
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.onReplyRequest && rec.msg) {
+        this.onReplyRequest(rec.msg);
+      }
     });
+
+    this.layerEl.appendChild(el);
+    this.activeBubbles.set(bird, rec);
+    return true;
+  }
+
+  getActiveBubbleForBird(bird) {
+    return this.activeBubbles.get(bird) || null;
+  }
+
+  getActiveBubbleEntries() {
+    return Array.from(this.activeBubbles.values());
   }
 
   _populateBubbleElement(el, msg) {
     el.textContent = '';
+
+    if (msg.replyToAuthor) {
+      const ctxDiv = document.createElement('div');
+      ctxDiv.className = 'gull-bubble-reply-ref';
+      ctxDiv.textContent = `↩ 回复 ${msg.replyToAuthor}`;
+      el.appendChild(ctxDiv);
+    }
+
     const textDiv = document.createElement('div');
     textDiv.className = 'gull-bubble-text';
     textDiv.textContent = `“${msg.text}”`;
@@ -251,12 +313,12 @@ export class GuestbookBubbleManager {
     const authorSpan = document.createElement('span');
     authorSpan.textContent = `— ${msg.author}`;
 
-    const tagSpan = document.createElement('span');
-    tagSpan.className = `gull-bubble-tag ${msg.source}`;
-    tagSpan.textContent = msg.source === 'github' ? '全网留言' : msg.source === 'local' ? '我的留言' : '海边寄语';
+    const hintSpan = document.createElement('span');
+    hintSpan.className = 'gull-bubble-reply-hint';
+    hintSpan.textContent = '点海鸥回复 ↩';
 
     metaDiv.appendChild(authorSpan);
-    metaDiv.appendChild(tagSpan);
+    metaDiv.appendChild(hintSpan);
     el.appendChild(textDiv);
     el.appendChild(metaDiv);
   }
@@ -266,13 +328,13 @@ export class GuestbookBubbleManager {
 
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const padX = Math.min(138, w * 0.24);
+    const padX = Math.min(144, w * 0.25);
     const padTop = 82;
-    const padBottom = 148;
+    const padBottom = 152;
 
     for (const [bird, rec] of this.activeBubbles.entries()) {
       rec.life -= dt;
-      if (rec.life <= 0.45) {
+      if (rec.life <= 0.5) {
         rec.el.classList.add('fading');
       }
       if (rec.life <= 0) {
@@ -281,14 +343,12 @@ export class GuestbookBubbleManager {
         continue;
       }
 
-      // Project gull's 3D head position smoothly into screen coordinates
       const anchor = bird.rig?.headGroup || bird.rig?.root;
       if (!anchor) continue;
       anchor.getWorldPosition(this._tmpVec);
       this._tmpVec.y += 0.22;
       this._tmpVec.project(camera);
 
-      // If gull flew behind camera, softly hold last clamped top position until fade-out
       let targetX = (this._tmpVec.x * 0.5 + 0.5) * w;
       let targetY = (-this._tmpVec.y * 0.5 + 0.5) * h - 18;
       if (this._tmpVec.z > 1.0) {
@@ -303,7 +363,7 @@ export class GuestbookBubbleManager {
         rec.screenY = targetY;
         rec.initialized = true;
       } else {
-        const smooth = Math.min(1, dt * 10);
+        const smooth = Math.min(1, dt * 9.5);
         rec.screenX += (targetX - rec.screenX) * smooth;
         rec.screenY += (targetY - rec.screenY) * smooth;
       }

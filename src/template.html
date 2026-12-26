@@ -62,24 +62,22 @@
         <span>补满薯条</span>
       </button>
 
-      <button id="btn-guestbook" class="action-btn" type="button" title="查看和写下海鸥留言">
+      <button id="btn-guestbook" class="action-btn" type="button" title="写一封神秘海鸥留言">
         <span class="btn-icon">💌</span>
-        <span>留言</span>
-        <span id="msg-count-badge" class="msg-badge">3</span>
+        <span>写留言</span>
       </button>
     </div>
   </footer>
 
-  <!-- Coastal Seagull Guestbook Modal -->
+  <!-- Private Seagull Letter Composer Modal (Never lists strangers' messages!) -->
   <div id="guestbook-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gb-title">
     <div class="modal-card glass-panel">
       <div class="modal-header">
         <div>
-          <div id="gb-title" class="modal-title">💌 码头海鸥留言板</div>
-          <div class="modal-subtitle">写下一句话，飞来吃薯条的海鸥会随机把它变成头顶的对话框</div>
+          <div id="gb-title" class="modal-title">💌 放飞海鸥漂流信</div>
+          <div class="modal-subtitle">别人的留言不会公开展示，只能靠吃薯条的海鸥随机偶遇；点中带话的海鸥就能给 TA 回信</div>
         </div>
         <div class="modal-header-actions">
-          <button id="btn-gb-refresh" class="mini-chip" type="button" title="拉取 GitHub 留言帖的最新公开留言">↻ 刷新全网</button>
           <button id="btn-gb-close" class="close-btn" type="button" aria-label="关闭">×</button>
         </div>
       </div>
@@ -89,19 +87,49 @@
           <input id="gb-author" class="gb-input" type="text" maxlength="12" placeholder="你的昵称（选填，如：码头旅人）" />
           <span id="gb-char-count" class="gb-char-count">0/60</span>
         </div>
-        <textarea id="gb-text" class="gb-textarea" rows="2" maxlength="60" placeholder="写一句想让海鸥带给陌生人的话…（最多 60 字）"></textarea>
+        <textarea id="gb-text" class="gb-textarea" rows="2" maxlength="60" placeholder="写一句想交给海鸥带走的话…（草稿自动保存，最多 60 字）"></textarea>
         <div class="gb-actions">
-          <button id="btn-gb-local" class="action-btn primary" type="submit">🕊️ 立刻交给海鸥</button>
-          <button id="btn-gb-github" class="action-btn" type="button" title="复制留言并打开 GitHub 公开留言帖，让全网访客都能看到">🌐 发到全网留言板</button>
+          <button id="btn-gb-local" class="action-btn primary" type="submit">💾 保存并交给海鸥</button>
+          <button id="btn-gb-github" class="action-btn" type="button" title="复制留言并投递到海鸥共享信箱，让全网访客随机偶遇">🌐 放飞给全网偶遇</button>
         </div>
-        <div class="gb-tip">「立刻交给海鸥」会马上由下一只来吃薯条的海鸥带出来；点「发到全网留言板」可到 GitHub 留言帖发表，所有人刷新都能看到。</div>
+        <div class="gb-tip">你的输入会自动保存草稿；点「放飞给全网偶遇」将投递到海鸥云端信箱，之后世界各地的人喂薯条时都有机会随机遇见它。</div>
       </form>
 
       <div class="gb-list-header">
-        <span>正在海面上漂浮的留言</span>
-        <span id="gb-sync-status" class="gb-sync-status">同步全网留言中…</span>
+        <span>我保存的留言与回信（仅自己可见）</span>
+        <span id="gb-sync-status" class="gb-sync-status">海风吹来神秘来信…</span>
       </div>
       <div id="gb-list" class="gb-list"></div>
+    </div>
+  </div>
+
+  <!-- Click-on-Seagull Reply Modal -->
+  <div id="reply-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reply-title">
+    <div class="modal-card glass-panel reply-card">
+      <div class="modal-header">
+        <div>
+          <div id="reply-title" class="modal-title">🕊️ 给写信的人捎一封回信</div>
+          <div id="reply-target-meta" class="modal-subtitle">来自海鸥捎来的神秘留言</div>
+        </div>
+        <button id="btn-reply-close" class="close-btn" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <div class="reply-quote-box">
+        <div id="reply-quote-text" class="reply-quote-text"></div>
+        <div id="reply-quote-author" class="reply-quote-author"></div>
+      </div>
+
+      <form id="reply-form" class="gb-form">
+        <div class="gb-row">
+          <input id="reply-author" class="gb-input" type="text" maxlength="12" placeholder="你的昵称（选填）" />
+          <span id="reply-char-count" class="gb-char-count">0/60</span>
+        </div>
+        <textarea id="reply-text" class="gb-textarea" rows="2" maxlength="60" placeholder="写一句回信给 TA…（最多 60 字）"></textarea>
+        <div class="gb-actions">
+          <button id="btn-reply-save" class="action-btn primary" type="submit">🕊️ 保存并让海鸥捎回</button>
+          <button id="btn-reply-github" class="action-btn" type="button" title="自动 @原作者 并打开留言帖发送，对方可收到真实回复">🌐 发送公开回信给 TA</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -145,6 +145,53 @@ const SKY_FRAGMENT = /* glsl */ `
       }
     }
 
+    // Shimmering Aurora Borealis curtains dancing across the night sky!
+    float auroraVis = (1.0 - smoothstep(-0.08, 0.12, uSunDir.y)) * (1.0 - uCloudDarkness * 0.55);
+    if (auroraVis > 0.01 && y > 0.03) {
+      float az = atan(dir.x, -dir.z);
+      vec3 auroraAccum = vec3(0.0);
+
+      // 3 layered undulating silk aurora ribbons
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float drift = uTime * (0.09 + fi * 0.035);
+        // Organic swaying wave path across the upper sky
+        float wavePath =
+          0.22 + fi * 0.11 +
+          sin(az * (1.8 + fi * 0.55) + drift + fi * 1.9) * 0.085 +
+          cos(az * (3.4 - fi * 0.4) - drift * 1.35) * 0.045 +
+          (noise(vec2(az * 2.2 + drift * 0.4, fi * 3.1)) - 0.5) * 0.08;
+
+        float dy = y - wavePath;
+        // Sharp luminous lower curtain edge, soft towering upward rays
+        float curtain = exp(-max(-dy, 0.0) * 32.0) * exp(-max(dy, 0.0) * (7.2 - fi * 0.9));
+
+        // Vertical shimmering magnetic ray striations
+        float rayNoise1 = noise(vec2(az * (14.0 + fi * 4.5) + drift * 1.2, y * 2.2 - uTime * 0.15));
+        float rayNoise2 = noise(vec2(az * (28.0 + fi * 6.0) - drift * 1.6, y * 3.5 + fi));
+        float rays = smoothstep(0.24, 0.92, rayNoise1 * 0.65 + rayNoise2 * 0.35);
+
+        // Height-based aurora spectrum: vibrant emerald-mint base -> glowing teal -> lavender-magenta crown
+        float hNorm = clamp((dy + 0.02) / 0.24, 0.0, 1.0);
+        vec3 emerald = vec3(0.14, 0.96, 0.68);
+        vec3 cyanTeal = vec3(0.12, 0.80, 0.96);
+        vec3 violet = vec3(0.62, 0.28, 0.96);
+        vec3 roseTop = vec3(0.88, 0.30, 0.72);
+
+        vec3 ribbonCol = mix(emerald, cyanTeal, smoothstep(0.05, 0.42, hNorm));
+        ribbonCol = mix(ribbonCol, violet, smoothstep(0.38, 0.76, hNorm));
+        ribbonCol = mix(ribbonCol, roseTop, smoothstep(0.72, 1.0, hNorm) * 0.65);
+
+        float arcFade = smoothstep(1.95, 0.35, abs(az));
+        float intensity = curtain * (0.45 + 0.85 * rays) * arcFade * (0.85 - fi * 0.18);
+        auroraAccum += ribbonCol * intensity;
+      }
+
+      // Subtle diffuse emerald-indigo night sky glow under the aurora
+      float skyGlow = exp(-pow((y - 0.26) / 0.24, 2.0)) * 0.14;
+      col += (auroraAccum * 0.72 + vec3(0.08, 0.42, 0.38) * skyGlow) * auroraVis;
+    }
+
     // Crisp, luminous anime coastal cirrus streaks high in the clear azure sky
     if (y > 0.08) {
       vec2 streakUv = vec2(dir.x / (y + 0.35) * 1.15 + uTime * 0.004, dir.z / (y + 0.35) * 3.1);

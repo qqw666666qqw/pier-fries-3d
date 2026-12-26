@@ -93,6 +93,17 @@ const OCEAN_FRAGMENT = /* glsl */ `
     vec3 skyReflect = mix(uHorizonColor, uZenithColor, pow(clamp(R.y, 0.0, 1.0), 0.65));
     skyReflect += vec3(0.45, 0.55, 0.7) * uLightning * 0.45;
 
+    // Shimmering night Aurora Borealis reflections dancing across the dark ocean waves!
+    float auroraSeaVis = (1.0 - smoothstep(0.0, 0.35, uDayFactor));
+    if (auroraSeaVis > 0.01) {
+      float rAz = atan(R.x, -R.z);
+      float aWave = sin(rAz * 2.3 + uTime * 0.16 + N.x * 3.5) * 0.5 + 0.5;
+      float aWave2 = sin(rAz * 4.1 - uTime * 0.22 + N.z * 4.0) * 0.5 + 0.5;
+      vec3 aCol = mix(vec3(0.10, 0.88, 0.64), vec3(0.56, 0.28, 0.92), aWave2);
+      float aMask = smoothstep(0.02, 0.36, R.y) * smoothstep(0.78, 0.18, R.y) * smoothstep(1.85, 0.25, abs(rAz));
+      skyReflect += aCol * aMask * (0.30 + 0.42 * aWave) * auroraSeaVis;
+    }
+
     float crest = smoothstep(-0.15, 0.25, vWaveHeight);
     vec3 waterBody = mix(uDeepColor, uShallowColor, crest * 0.7 + 0.15);
 

@@ -31,10 +31,8 @@ const btnModeBox = document.getElementById('btn-mode-box');
 const btnModeSingle = document.getElementById('btn-mode-single');
 const btnRefill = document.getElementById('btn-refill');
 const btnGuestbook = document.getElementById('btn-guestbook');
-const msgCountBadge = document.getElementById('msg-count-badge');
 const guestbookModal = document.getElementById('guestbook-modal');
 const btnGbClose = document.getElementById('btn-gb-close');
-const btnGbRefresh = document.getElementById('btn-gb-refresh');
 const gbForm = document.getElementById('gb-form');
 const gbAuthor = document.getElementById('gb-author');
 const gbText = document.getElementById('gb-text');
@@ -42,6 +40,16 @@ const gbCharCount = document.getElementById('gb-char-count');
 const btnGbGithub = document.getElementById('btn-gb-github');
 const gbSyncStatus = document.getElementById('gb-sync-status');
 const gbList = document.getElementById('gb-list');
+const replyModal = document.getElementById('reply-modal');
+const btnReplyClose = document.getElementById('btn-reply-close');
+const replyTargetMeta = document.getElementById('reply-target-meta');
+const replyQuoteText = document.getElementById('reply-quote-text');
+const replyQuoteAuthor = document.getElementById('reply-quote-author');
+const replyForm = document.getElementById('reply-form');
+const replyAuthor = document.getElementById('reply-author');
+const replyText = document.getElementById('reply-text');
+const replyCharCount = document.getElementById('reply-char-count');
+const btnReplyGithub = document.getElementById('btn-reply-github');
 const toastEl = document.getElementById('toast');
 const hudInteractiveEls = document.querySelectorAll('.hud-left, .hud-right, .action-bar');
 
@@ -53,7 +61,9 @@ let isHoveringHud = false;
 function scheduleHudHide(delayMs = HUD_IDLE_MS) {
   if (hudIdleTimer) clearTimeout(hudIdleTimer);
   hudIdleTimer = setTimeout(() => {
-    const modalOpen = guestbookModal && !guestbookModal.classList.contains('hidden');
+    const modalOpen =
+      (guestbookModal && !guestbookModal.classList.contains('hidden')) ||
+      (replyModal && !replyModal.classList.contains('hidden'));
     if (!isHoveringHud && !modalOpen) {
       document.body.classList.add('hud-idle');
     }
@@ -153,42 +163,82 @@ const oceanEnv = new OceanEnvironment(scene);
 const handFries = new HandFriesRig(camera, scene);
 const audio = new CoastalAudio();
 
-function renderGuestbookList(allMsgs) {
+function renderMySavedList(myMsgs) {
   if (!gbList) return;
   gbList.textContent = '';
-  for (const m of allMsgs) {
+  if (!myMsgs.length) {
+    const empty = document.createElement('div');
+    empty.className = 'gb-empty';
+    empty.textContent = '你还没有写过留言哦～ 写一句保存下来，只有你自己能看到这份记录';
+    gbList.appendChild(empty);
+    return;
+  }
+  for (const m of myMsgs) {
     const card = document.createElement('div');
     card.className = 'gb-item';
 
     const textEl = document.createElement('div');
     textEl.className = 'gb-item-text';
-    textEl.textContent = m.text;
+    textEl.textContent = m.replyToAuthor ? `↩ 回复 ${m.replyToAuthor}：${m.text}` : m.text;
 
     const metaEl = document.createElement('div');
     metaEl.className = 'gb-item-meta';
 
     const authorEl = document.createElement('span');
-    authorEl.textContent = m.author;
+    authorEl.textContent = `${m.author} · ${m.source === 'reply' ? '我的回信' : '我的留言'}`;
 
-    const badgeEl = document.createElement('span');
-    badgeEl.textContent = m.source === 'github' ? '🌐 全网留言' : m.source === 'local' ? '🕊️ 我的留言' : '✨ 默认寄语';
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'gb-item-del';
+    delBtn.textContent = '删除';
+    delBtn.addEventListener('click', () => {
+      guestbook.deleteMyMessage(m.id);
+    });
 
     metaEl.appendChild(authorEl);
-    metaEl.appendChild(badgeEl);
+    metaEl.appendChild(delBtn);
     card.appendChild(textEl);
     card.appendChild(metaEl);
     gbList.appendChild(card);
   }
 }
 
-const guestbook = new GuestbookBubbleManager(bubbleLayer, (count, allMsgs) => {
-  if (msgCountBadge) msgCountBadge.textContent = String(Math.max(count, allMsgs.length));
-  renderGuestbookList(allMsgs);
+let activeReplyTarget = null;
+function openReplyModal(msg) {
+  if (!msg || !replyModal) return;
+  activeReplyTarget = msg;
+  replyTargetMeta.textContent = `给 ${msg.author} 捎一封海鸥回信`;
+  replyQuoteText.textContent = `“${msg.text}”`;
+  replyQuoteAuthor.textContent = `— ${msg.author}`;
+  if (gbAuthor.value && !replyAuthor.value) {
+    replyAuthor.value = gbAuthor.value;
+  }
+  replyModal.classList.remove('hidden');
+  document.body.classList.remove('hud-idle');
+  if (hudIdleTimer) clearTimeout(hudIdleTimer);
+  setTimeout(() => replyText.focus(), 50);
+}
+
+function closeReplyModal() {
+  if (!replyModal) return;
+  replyModal.classList.add('hidden');
+  activeReplyTarget = null;
+  scheduleHudHide(HUD_IDLE_MS);
+}
+
+const guestbook = new GuestbookBubbleManager(bubbleLayer, {
+  onStateChange: ({ myMessages, totalCount }) => {
+    renderMySavedList(myMessages);
+    if (gbSyncStatus) {
+      gbSyncStatus.textContent = totalCount > 0 ? `海上正漂流着 ${totalCount} 封神秘来信` : '海面上静悄悄的…';
+    }
+  },
+  onReplyRequest: (msg) => openReplyModal(msg),
 });
 
 const birdFlock = new BirdFlockSystem(scene, oceanEnv.getFencePerchPositions(), (evt) => {
   if (evt.type === 'hover_start' && evt.bird) {
-    guestbook.showBubbleOnBird(evt.bird, 4.6, false);
+    guestbook.maybeShowBubbleOnBird(evt.bird, { probability: 0.48, durationSec: 5.8, forceReplace: false });
     return;
   }
   if (evt.type === 'flock_incoming') {
@@ -203,7 +253,7 @@ const birdFlock = new BirdFlockSystem(scene, oceanEnv.getFencePerchPositions(), 
   if (evt.type === 'perched_landed') {
     audio.playGullCall(0.8);
     showToast(`一只胆大的${evt.speciesName}稳稳停在你手上，准备安心干饭啦～`, 3400);
-    if (evt.bird) guestbook.showBubbleOnBird(evt.bird, 5.4, true);
+    if (evt.bird) guestbook.maybeShowBubbleOnBird(evt.bird, { probability: 0.65, durationSec: 6.2, forceReplace: true });
     return;
   }
   if (evt.type === 'ate' || evt.type === 'perch_ate') {
@@ -211,9 +261,7 @@ const birdFlock = new BirdFlockSystem(scene, oceanEnv.getFencePerchPositions(), 
     updateFriesHud(evt.remaining);
     audio.playSnatchPop();
     if (evt.type === 'perch_ate' && evt.bird) {
-      guestbook.showBubbleOnBird(evt.bird, 4.8, true);
-    } else if (evt.bird) {
-      guestbook.showBubbleOnBird(evt.bird, 4.2, false);
+      guestbook.maybeShowBubbleOnBird(evt.bird, { probability: 0.55, durationSec: 5.8, forceReplace: true });
     }
     if (evt.remaining === 0) {
       showToast(`${evt.speciesName}吃掉了最后一根薯条！点击「补满薯条」继续投喂 🍟`, 3800);
@@ -245,14 +293,20 @@ const look = {
   targetYaw: 0.04,
   targetPitch: -0.02,
   dragging: false,
+  downX: 0,
+  downY: 0,
   lastX: 0,
   lastY: 0,
   hoverYaw: 0,
   hoverPitch: 0,
 };
+const raycaster = new THREE.Raycaster();
+const pointerNdc = new THREE.Vector2();
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
   look.dragging = true;
+  look.downX = e.clientX;
+  look.downY = e.clientY;
   look.lastX = e.clientX;
   look.lastY = e.clientY;
 });
@@ -274,8 +328,26 @@ window.addEventListener('pointermove', (e) => {
   }
 });
 
-window.addEventListener('pointerup', () => {
+window.addEventListener('pointerup', (e) => {
+  const wasClick = look.dragging && Math.hypot(e.clientX - look.downX, e.clientY - look.downY) < 7;
   look.dragging = false;
+
+  if (wasClick && e.target === renderer.domElement) {
+    const entries = guestbook.getActiveBubbleEntries();
+    if (entries.length > 0) {
+      pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      for (const rec of entries) {
+        if (!rec.bird?.rig?.root) continue;
+        const hits = raycaster.intersectObject(rec.bird.rig.root, true);
+        if (hits.length > 0) {
+          openReplyModal(rec.msg);
+          break;
+        }
+      }
+    }
+  }
 });
 
 // HUD Interactions
@@ -315,10 +387,16 @@ btnAudio.addEventListener('click', () => {
   }
 });
 
-// Guestbook modal interactions
+const savedDraft = guestbook.loadDraft();
+if (savedDraft.author) gbAuthor.value = savedDraft.author;
+if (savedDraft.text) {
+  gbText.value = savedDraft.text;
+  gbCharCount.textContent = `${gbText.value.length}/60`;
+}
+
 function openGuestbookModal() {
   guestbookModal.classList.remove('hidden');
-  renderGuestbookList(guestbook.getAllMessages());
+  renderMySavedList(guestbook.getMyMessages());
   document.body.classList.remove('hud-idle');
   if (hudIdleTimer) clearTimeout(hudIdleTimer);
 }
@@ -334,13 +412,15 @@ guestbookModal.addEventListener('click', (e) => {
   if (e.target === guestbookModal) closeGuestbookModal();
 });
 
+gbAuthor.addEventListener('input', () => guestbook.saveDraft(gbAuthor.value, gbText.value));
 gbText.addEventListener('input', () => {
   gbCharCount.textContent = `${gbText.value.length}/60`;
+  guestbook.saveDraft(gbAuthor.value, gbText.value);
 });
 
 gbForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const added = guestbook.addLocalMessage(gbText.value, gbAuthor.value);
+  const added = guestbook.addMyMessage(gbText.value, gbAuthor.value);
   if (!added) {
     showToast('先写一句想让海鸥带走的话吧～');
     gbText.focus();
@@ -348,6 +428,7 @@ gbForm.addEventListener('submit', (e) => {
   }
   gbText.value = '';
   gbCharCount.textContent = '0/60';
+  guestbook.saveDraft(gbAuthor.value, '');
   closeGuestbookModal();
   if (!handFries.extended) {
     handFries.setExtended(true);
@@ -357,7 +438,7 @@ gbForm.addEventListener('submit', (e) => {
     handFries.refill();
     updateFriesHud();
   }
-  showToast('已交给海鸥！下一只飞来吃薯条的海鸥会亮出你的留言 🕊️💌', 3400);
+  showToast('已保存并交给海鸥！下一只飞来的海鸥会帮你带走这封信 🕊️💌', 3400);
 });
 
 btnGbGithub.addEventListener('click', async () => {
@@ -365,38 +446,84 @@ btnGbGithub.addEventListener('click', async () => {
   const rawNick = gbAuthor.value.trim();
   if (rawMsg) {
     const formatted = rawNick ? `${rawNick}：${rawMsg}` : rawMsg;
-    guestbook.addLocalMessage(rawMsg, rawNick);
+    guestbook.addMyMessage(rawMsg, rawNick);
+    gbText.value = '';
+    gbCharCount.textContent = '0/60';
+    guestbook.saveDraft(gbAuthor.value, '');
     try {
       await navigator.clipboard.writeText(formatted);
-      showToast('已复制留言内容！在打开的 GitHub 页面粘贴评论即可同步给全网 🌐', 4200);
+      showToast('已保存并复制！在打开的页面粘贴发布，全网访客就能随机偶遇它 🌐', 4200);
     } catch {
-      showToast('正在打开 GitHub 全网留言帖，发表评论后全网海鸥都能看到 🌐', 3800);
+      showToast('正在打开全网海鸥信箱，粘贴发布后世界各地访客都能偶遇它 🌐', 3800);
     }
   } else {
-    showToast('正在打开 GitHub 全网留言帖 🌐', 2600);
+    showToast('正在打开全网海鸥信箱 🌐', 2600);
   }
   window.open(`${GITHUB_ISSUE_URL}#new_comment_field`, '_blank', 'noopener,noreferrer');
 });
 
-async function refreshGuestbook(force = false) {
-  if (gbSyncStatus) gbSyncStatus.textContent = '正在同步全网留言…';
-  const res = await guestbook.syncRemoteMessages(force);
-  if (gbSyncStatus) {
-    gbSyncStatus.textContent = res.ok
-      ? `已同步 GitHub 全网 ${res.count} 条公开留言`
-      : '离线模式（展示本地与默认海边寄语）';
-  }
-}
-
-btnGbRefresh.addEventListener('click', async () => {
-  await refreshGuestbook(true);
-  showToast('已拉取最新全网海鸥留言 💌');
+btnReplyClose.addEventListener('click', closeReplyModal);
+replyModal.addEventListener('click', (e) => {
+  if (e.target === replyModal) closeReplyModal();
+});
+replyText.addEventListener('input', () => {
+  replyCharCount.textContent = `${replyText.value.length}/60`;
 });
 
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !guestbookModal.classList.contains('hidden')) {
-    closeGuestbookModal();
+replyForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!activeReplyTarget) return;
+  const added = guestbook.addMyMessage(replyText.value, replyAuthor.value, activeReplyTarget);
+  if (!added) {
+    showToast('先写一句回信给 TA 吧～');
+    replyText.focus();
     return;
+  }
+  const targetName = activeReplyTarget.author;
+  replyText.value = '';
+  replyCharCount.textContent = '0/60';
+  closeReplyModal();
+  showToast(`已保存！小海鸥衔着给 ${targetName} 的回信飞向大海啦 🕊️💌`, 3600);
+});
+
+btnReplyGithub.addEventListener('click', async () => {
+  if (!activeReplyTarget) return;
+  const txt = replyText.value.trim();
+  const nick = replyAuthor.value.trim();
+  const mention = activeReplyTarget.githubLogin ? `@${activeReplyTarget.githubLogin}` : activeReplyTarget.author;
+  const shortRef = activeReplyTarget.text.slice(0, 18) + (activeReplyTarget.text.length > 18 ? '…' : '');
+  const formatted = txt
+    ? `${nick ? `${nick}：` : ''}${mention} 回复「${shortRef}」— ${txt}`
+    : `${mention} `;
+  if (txt) {
+    guestbook.addMyMessage(txt, nick, activeReplyTarget);
+    replyText.value = '';
+    replyCharCount.textContent = '0/60';
+  }
+  try {
+    await navigator.clipboard.writeText(formatted);
+    showToast(`已复制给 ${mention} 的回信！粘贴发送后对方将收到提醒 🌐`, 4200);
+  } catch {
+    showToast('正在打开回信页面，粘贴发送即可通知对方 🌐', 3800);
+  }
+  closeReplyModal();
+  window.open(`${GITHUB_ISSUE_URL}#new_comment_field`, '_blank', 'noopener,noreferrer');
+});
+
+async function refreshGuestbook(force = false) {
+  await guestbook.syncRemoteMessages(force);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!replyModal.classList.contains('hidden')) {
+      closeReplyModal();
+      return;
+    }
+    if (!guestbookModal.classList.contains('hidden')) {
+      closeGuestbookModal();
+      return;
+    }
   }
   const tag = e.target?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;

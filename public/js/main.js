@@ -11,9 +11,11 @@ import { OceanEnvironment } from './ocean.js';
 import { HandFriesRig } from './handFries.js';
 import { BirdFlockSystem } from './birds.js';
 import { CoastalAudio } from './audio.js';
+import { GuestbookBubbleManager, GITHUB_ISSUE_URL } from './messages.js';
 
 // DOM elements
 const container = document.getElementById('scene-container');
+const bubbleLayer = document.getElementById('bubble-layer');
 const hudTime = document.getElementById('hud-time');
 const hudWeatherIcon = document.getElementById('hud-weather-icon');
 const hudWeatherText = document.getElementById('hud-weather-text');
@@ -28,6 +30,18 @@ const btnToggleFriesText = document.getElementById('btn-toggle-fries-text');
 const btnModeBox = document.getElementById('btn-mode-box');
 const btnModeSingle = document.getElementById('btn-mode-single');
 const btnRefill = document.getElementById('btn-refill');
+const btnGuestbook = document.getElementById('btn-guestbook');
+const msgCountBadge = document.getElementById('msg-count-badge');
+const guestbookModal = document.getElementById('guestbook-modal');
+const btnGbClose = document.getElementById('btn-gb-close');
+const btnGbRefresh = document.getElementById('btn-gb-refresh');
+const gbForm = document.getElementById('gb-form');
+const gbAuthor = document.getElementById('gb-author');
+const gbText = document.getElementById('gb-text');
+const gbCharCount = document.getElementById('gb-char-count');
+const btnGbGithub = document.getElementById('btn-gb-github');
+const gbSyncStatus = document.getElementById('gb-sync-status');
+const gbList = document.getElementById('gb-list');
 const toastEl = document.getElementById('toast');
 
 // App state (100% real-world Beijing time & weather automatic sync)
@@ -100,7 +114,44 @@ const oceanEnv = new OceanEnvironment(scene);
 const handFries = new HandFriesRig(camera, scene);
 const audio = new CoastalAudio();
 
+function renderGuestbookList(allMsgs) {
+  if (!gbList) return;
+  gbList.textContent = '';
+  for (const m of allMsgs) {
+    const card = document.createElement('div');
+    card.className = 'gb-item';
+
+    const textEl = document.createElement('div');
+    textEl.className = 'gb-item-text';
+    textEl.textContent = m.text;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'gb-item-meta';
+
+    const authorEl = document.createElement('span');
+    authorEl.textContent = m.author;
+
+    const badgeEl = document.createElement('span');
+    badgeEl.textContent = m.source === 'github' ? '🌐 全网留言' : m.source === 'local' ? '🕊️ 我的留言' : '✨ 默认寄语';
+
+    metaEl.appendChild(authorEl);
+    metaEl.appendChild(badgeEl);
+    card.appendChild(textEl);
+    card.appendChild(metaEl);
+    gbList.appendChild(card);
+  }
+}
+
+const guestbook = new GuestbookBubbleManager(bubbleLayer, (count, allMsgs) => {
+  if (msgCountBadge) msgCountBadge.textContent = String(Math.max(count, allMsgs.length));
+  renderGuestbookList(allMsgs);
+});
+
 const birdFlock = new BirdFlockSystem(scene, oceanEnv.getFencePerchPositions(), (evt) => {
+  if (evt.type === 'hover_start' && evt.bird) {
+    guestbook.showBubbleOnBird(evt.bird, 4.6, false);
+    return;
+  }
   if (evt.type === 'flock_incoming') {
     audio.playGullCall(0.7);
     showToast(`${evt.count} 只圆滚滚的海鸥结伴飞过来炫薯条啦！`, 3000);
@@ -113,12 +164,18 @@ const birdFlock = new BirdFlockSystem(scene, oceanEnv.getFencePerchPositions(), 
   if (evt.type === 'perched_landed') {
     audio.playGullCall(0.8);
     showToast(`一只胆大的${evt.speciesName}稳稳停在你手上，准备安心干饭啦～`, 3400);
+    if (evt.bird) guestbook.showBubbleOnBird(evt.bird, 5.4, true);
     return;
   }
   if (evt.type === 'ate' || evt.type === 'perch_ate') {
     state.eatenCount += 1;
     updateFriesHud(evt.remaining);
     audio.playSnatchPop();
+    if (evt.type === 'perch_ate' && evt.bird) {
+      guestbook.showBubbleOnBird(evt.bird, 4.8, true);
+    } else if (evt.bird) {
+      guestbook.showBubbleOnBird(evt.bird, 4.2, false);
+    }
     if (evt.remaining === 0) {
       showToast(`${evt.speciesName}吃掉了最后一根薯条！点击「补满薯条」继续投喂 🍟`, 3800);
     } else if (evt.type === 'perch_ate') {
@@ -219,8 +276,89 @@ btnAudio.addEventListener('click', () => {
   }
 });
 
+// Guestbook modal interactions
+function openGuestbookModal() {
+  guestbookModal.classList.remove('hidden');
+  renderGuestbookList(guestbook.getAllMessages());
+}
+
+function closeGuestbookModal() {
+  guestbookModal.classList.add('hidden');
+}
+
+btnGuestbook.addEventListener('click', openGuestbookModal);
+btnGbClose.addEventListener('click', closeGuestbookModal);
+guestbookModal.addEventListener('click', (e) => {
+  if (e.target === guestbookModal) closeGuestbookModal();
+});
+
+gbText.addEventListener('input', () => {
+  gbCharCount.textContent = `${gbText.value.length}/60`;
+});
+
+gbForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const added = guestbook.addLocalMessage(gbText.value, gbAuthor.value);
+  if (!added) {
+    showToast('先写一句想让海鸥带走的话吧～');
+    gbText.focus();
+    return;
+  }
+  gbText.value = '';
+  gbCharCount.textContent = '0/60';
+  closeGuestbookModal();
+  if (!handFries.extended) {
+    handFries.setExtended(true);
+    updateFriesButtonUI();
+  }
+  if (handFries.friesRemaining <= 0) {
+    handFries.refill();
+    updateFriesHud();
+  }
+  showToast('已交给海鸥！下一只飞来吃薯条的海鸥会亮出你的留言 🕊️💌', 3400);
+});
+
+btnGbGithub.addEventListener('click', async () => {
+  const rawMsg = gbText.value.trim();
+  const rawNick = gbAuthor.value.trim();
+  if (rawMsg) {
+    const formatted = rawNick ? `${rawNick}：${rawMsg}` : rawMsg;
+    guestbook.addLocalMessage(rawMsg, rawNick);
+    try {
+      await navigator.clipboard.writeText(formatted);
+      showToast('已复制留言内容！在打开的 GitHub 页面粘贴评论即可同步给全网 🌐', 4200);
+    } catch {
+      showToast('正在打开 GitHub 全网留言帖，发表评论后全网海鸥都能看到 🌐', 3800);
+    }
+  } else {
+    showToast('正在打开 GitHub 全网留言帖 🌐', 2600);
+  }
+  window.open(`${GITHUB_ISSUE_URL}#new_comment_field`, '_blank', 'noopener,noreferrer');
+});
+
+async function refreshGuestbook(force = false) {
+  if (gbSyncStatus) gbSyncStatus.textContent = '正在同步全网留言…';
+  const res = await guestbook.syncRemoteMessages(force);
+  if (gbSyncStatus) {
+    gbSyncStatus.textContent = res.ok
+      ? `已同步 GitHub 全网 ${res.count} 条公开留言`
+      : '离线模式（展示本地与默认海边寄语）';
+  }
+}
+
+btnGbRefresh.addEventListener('click', async () => {
+  await refreshGuestbook(true);
+  showToast('已拉取最新全网海鸥留言 💌');
+});
+
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+  if (e.key === 'Escape' && !guestbookModal.classList.contains('hidden')) {
+    closeGuestbookModal();
+    return;
+  }
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.code === 'Space') {
     e.preventDefault();
     handFries.setExtended(!handFries.extended);
     updateFriesButtonUI();
@@ -254,6 +392,8 @@ async function syncBeijingWeather() {
 
 syncBeijingWeather();
 setInterval(syncBeijingWeather, 180_000);
+refreshGuestbook(false);
+setInterval(() => refreshGuestbook(true), 180_000);
 updateFriesHud();
 updateFriesButtonUI();
 
@@ -353,6 +493,7 @@ function animate() {
   audio.update(dt, atmo);
 
   renderer.render(scene, camera);
+  guestbook.update(dt, camera);
 }
 
 animate();

@@ -899,11 +899,14 @@ export class BirdFlockSystem {
               this._setWingsFolded(bird, true);
               bird.rig.feetPivot.rotation.x = 0.0;
               if (this.onEventCallback) {
-                this.onEventCallback({ type: 'perched_landed', speciesName: bird.species.name });
+                this.onEventCallback({ type: 'perched_landed', speciesName: bird.species.name, bird });
               }
             } else {
               bird.state = 'hover_snatch';
               bird.hoverTimer = 0.65 + Math.random() * 0.45;
+              if (this.onEventCallback) {
+                this.onEventCallback({ type: 'hover_start', speciesName: bird.species.name, bird });
+              }
             }
           }
         }
@@ -937,6 +940,7 @@ export class BirdFlockSystem {
                   speciesName: bird.species.name,
                   remaining: stolen.remaining,
                   announce: bird.announceEat,
+                  bird,
                 });
               }
             }
@@ -984,6 +988,7 @@ export class BirdFlockSystem {
                     type: 'perch_ate',
                     speciesName: bird.species.name,
                     remaining: stolen.remaining,
+                    bird,
                   });
                 }
               } else {

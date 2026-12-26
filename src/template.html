@@ -8,6 +8,8 @@
 </head>
 <body>
   <div id="scene-container"></div>
+  <!-- 3D-tracked floating seagull speech bubbles -->
+  <div id="bubble-layer" class="bubble-layer" aria-live="polite"></div>
 
   <!-- Minimal live Beijing time & weather HUD -->
   <header class="hud-top">
@@ -59,8 +61,49 @@
         <span class="btn-icon">✨</span>
         <span>补满薯条</span>
       </button>
+
+      <button id="btn-guestbook" class="action-btn" type="button" title="查看和写下海鸥留言">
+        <span class="btn-icon">💌</span>
+        <span>留言</span>
+        <span id="msg-count-badge" class="msg-badge">3</span>
+      </button>
     </div>
   </footer>
+
+  <!-- Coastal Seagull Guestbook Modal -->
+  <div id="guestbook-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gb-title">
+    <div class="modal-card glass-panel">
+      <div class="modal-header">
+        <div>
+          <div id="gb-title" class="modal-title">💌 码头海鸥留言板</div>
+          <div class="modal-subtitle">写下一句话，飞来吃薯条的海鸥会随机把它变成头顶的对话框</div>
+        </div>
+        <div class="modal-header-actions">
+          <button id="btn-gb-refresh" class="mini-chip" type="button" title="拉取 GitHub 留言帖的最新公开留言">↻ 刷新全网</button>
+          <button id="btn-gb-close" class="close-btn" type="button" aria-label="关闭">×</button>
+        </div>
+      </div>
+
+      <form id="gb-form" class="gb-form">
+        <div class="gb-row">
+          <input id="gb-author" class="gb-input" type="text" maxlength="12" placeholder="你的昵称（选填，如：码头旅人）" />
+          <span id="gb-char-count" class="gb-char-count">0/60</span>
+        </div>
+        <textarea id="gb-text" class="gb-textarea" rows="2" maxlength="60" placeholder="写一句想让海鸥带给陌生人的话…（最多 60 字）"></textarea>
+        <div class="gb-actions">
+          <button id="btn-gb-local" class="action-btn primary" type="submit">🕊️ 立刻交给海鸥</button>
+          <button id="btn-gb-github" class="action-btn" type="button" title="复制留言并打开 GitHub 公开留言帖，让全网访客都能看到">🌐 发到全网留言板</button>
+        </div>
+        <div class="gb-tip">「立刻交给海鸥」会马上由下一只来吃薯条的海鸥带出来；点「发到全网留言板」可到 GitHub 留言帖发表，所有人刷新都能看到。</div>
+      </form>
+
+      <div class="gb-list-header">
+        <span>正在海面上漂浮的留言</span>
+        <span id="gb-sync-status" class="gb-sync-status">同步全网留言中…</span>
+      </div>
+      <div id="gb-list" class="gb-list"></div>
+    </div>
+  </div>
 
   <script>/*__INLINE_JS__*/</script>
 </body>

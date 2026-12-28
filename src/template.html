@@ -33,10 +33,58 @@
         <span class="divider">·</span>
         <span>已投喂 <strong id="eaten-count-label">0</strong></span>
       </div>
-      <button id="btn-audio" class="glass-pill icon-pill" type="button" title="开启/关闭海浪与海鸥声效">
+      <button id="btn-audio" class="glass-pill icon-pill" type="button" title="一键开启/关闭海浪与背景音乐">
         <span id="audio-icon">🔇</span>
         <span class="audio-label" id="audio-label">声音</span>
       </button>
+      <div class="music-anchor">
+        <button id="btn-music" class="glass-pill icon-pill" type="button" title="打开 BGM 音乐盒（随天色换歌 / 上传本地音乐）">
+          <span>🎵</span>
+          <span class="audio-label">音乐</span>
+        </button>
+
+        <div id="music-popover" class="glass-panel music-popover hidden" role="dialog" aria-label="海边音乐盒">
+          <div class="music-head">
+            <div class="music-now">
+              <span id="music-now-icon" class="music-now-icon">🌌</span>
+              <div class="music-now-meta">
+                <div id="music-now-title" class="music-now-title">极光夜空冥想曲</div>
+                <div id="music-now-badge" class="music-now-badge">随天色自动 · 未播放</div>
+              </div>
+            </div>
+            <button id="btn-music-play" class="mini-chip active" type="button">▶ 播放</button>
+          </div>
+
+          <div class="music-section-label">背景音乐模式</div>
+          <div class="music-track-grid" id="music-track-grid">
+            <button class="music-chip active" data-bgm="auto" type="button">✨ 随天色自动</button>
+            <button class="music-chip" data-bgm="morning" type="button">☀️ 阳光码头</button>
+            <button class="music-chip" data-bgm="afternoon" type="button">🌊 海边指弹</button>
+            <button class="music-chip" data-bgm="sunset" type="button">🌅 晚风日落</button>
+            <button class="music-chip" data-bgm="night" type="button">🌌 极光星夜</button>
+            <button class="music-chip" data-bgm="off" type="button">🕊️ 仅海浪海鸥</button>
+          </div>
+
+          <div class="music-upload-row">
+            <input id="music-file-input" type="file" accept="audio/*" hidden />
+            <button id="btn-music-upload" class="music-upload-btn" type="button">📁 上传本地音乐（MP3 / M4A / WAV）</button>
+            <div id="music-custom-note" class="music-custom-note hidden"></div>
+          </div>
+
+          <div class="music-sliders">
+            <label class="slider-row">
+              <span>🎵 背景音乐</span>
+              <input id="slider-bgm-vol" type="range" min="0" max="100" value="42" />
+              <span id="label-bgm-vol" class="mono">42%</span>
+            </label>
+            <label class="slider-row">
+              <span>🌊 海浪海鸥</span>
+              <input id="slider-amb-vol" type="range" min="0" max="100" value="72" />
+              <span id="label-amb-vol" class="mono">72%</span>
+            </label>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 

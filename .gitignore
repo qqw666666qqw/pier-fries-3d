@@ -8,3 +8,8 @@ public/gull-preview.html
 public/js/gullModel.js
 gull-model-sheet.png
 gull-model-animation.gif
+bgm-previews/
+public/audio/bgm/
+*.gif
+*.webp
+*.mp4

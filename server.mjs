@@ -103,6 +103,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pathname.startsWith('/audio/bgm/')) {
+    const rel = path.normalize(pathname.slice('/audio/bgm/'.length));
+    if (rel.startsWith('..')) {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+    await serveFile(res, path.join(__dirname, 'audio', 'bgm', rel));
+    return;
+  }
+
   let relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   relPath = path.normalize(relPath);
   if (relPath.startsWith('..')) {

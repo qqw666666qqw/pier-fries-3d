@@ -26,6 +26,21 @@ export class CoastalAudio {
     this.gullBuffer = null;
     this.waveSource = null;
     this.nextGullTimer = 2.6;
+    this.userVolume = 0.72; // 0..1 independent ambient volume slider
+  }
+
+  setEnabled(on) {
+    if (Boolean(on) === this.enabled) return this.enabled;
+    return this.toggle();
+  }
+
+  setUserVolume(v) {
+    this.userVolume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.masterGain && this.ctx && this.enabled) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(0.42 * this.userVolume, now, 0.15);
+    }
   }
 
   toggle() {
@@ -49,7 +64,7 @@ export class CoastalAudio {
     if (this.masterGain) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(this.enabled ? 0.36 : 0.0, now, 0.55);
+      this.masterGain.gain.setTargetAtTime(this.enabled ? 0.42 * this.userVolume : 0.0, now, 0.45);
     }
     if (this.enabled) {
       this.nextGullTimer = 2.2;

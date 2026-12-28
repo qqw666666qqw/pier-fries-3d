@@ -11,6 +11,7 @@ import { OceanEnvironment } from './ocean.js';
 import { HandFriesRig } from './handFries.js';
 import { BirdFlockSystem } from './birds.js';
 import { CoastalAudio } from './audio.js';
+import { BgmPlayer } from './bgm.js';
 import { GuestbookBubbleManager, GITHUB_ISSUE_URL } from './messages.js';
 
 // DOM elements
@@ -25,6 +26,19 @@ const friesCountLabel = document.getElementById('fries-count-label');
 const eatenCountLabel = document.getElementById('eaten-count-label');
 const btnAudio = document.getElementById('btn-audio');
 const audioIcon = document.getElementById('audio-icon');
+const btnMusic = document.getElementById('btn-music');
+const musicPopover = document.getElementById('music-popover');
+const musicNowIcon = document.getElementById('music-now-icon');
+const musicNowTitle = document.getElementById('music-now-title');
+const musicNowBadge = document.getElementById('music-now-badge');
+const btnMusicPlay = document.getElementById('btn-music-play');
+const musicFileInput = document.getElementById('music-file-input');
+const btnMusicUpload = document.getElementById('btn-music-upload');
+const musicCustomNote = document.getElementById('music-custom-note');
+const sliderBgmVol = document.getElementById('slider-bgm-vol');
+const labelBgmVol = document.getElementById('label-bgm-vol');
+const sliderAmbVol = document.getElementById('slider-amb-vol');
+const labelAmbVol = document.getElementById('label-amb-vol');
 const btnToggleFries = document.getElementById('btn-toggle-fries');
 const btnToggleFriesText = document.getElementById('btn-toggle-fries-text');
 const btnModeBox = document.getElementById('btn-mode-box');
@@ -64,7 +78,8 @@ function scheduleHudHide(delayMs = HUD_IDLE_MS) {
   hudIdleTimer = setTimeout(() => {
     const modalOpen =
       (guestbookModal && !guestbookModal.classList.contains('hidden')) ||
-      (replyModal && !replyModal.classList.contains('hidden'));
+      (replyModal && !replyModal.classList.contains('hidden')) ||
+      (musicPopover && !musicPopover.classList.contains('hidden'));
     if (!isHoveringHud && !modalOpen) {
       document.body.classList.add('hud-idle');
     }
@@ -163,6 +178,55 @@ const skySystem = new SkyWeatherSystem(scene);
 const oceanEnv = new OceanEnvironment(scene);
 const handFries = new HandFriesRig(camera, scene);
 const audio = new CoastalAudio();
+
+function updateAudioMasterIcon() {
+  const anyPlaying = audio.enabled || (bgm.playing && bgm.mode !== 'off');
+  audioIcon.textContent = anyPlaying ? '🔊' : '🔇';
+}
+
+const bgm = new BgmPlayer(({ mode, playing, customName, activeInfo }) => {
+  if (musicNowIcon) musicNowIcon.textContent = activeInfo.icon;
+  if (musicNowTitle) musicNowTitle.textContent = activeInfo.title;
+  if (musicNowBadge) {
+    const status = mode === 'off' ? (audio.enabled ? '海浪播放中' : '已静音') : playing ? '播放中' : '已暂停';
+    musicNowBadge.textContent = `${activeInfo.badge} · ${status}`;
+  }
+  if (btnMusicPlay) {
+    const isOn = playing && mode !== 'off';
+    btnMusicPlay.textContent = isOn ? '⏸ 暂停' : '▶ 播放';
+    btnMusicPlay.classList.toggle('active', isOn);
+  }
+  document.querySelectorAll('[data-bgm]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.bgm === mode);
+  });
+  if (musicCustomNote) {
+    if (customName) {
+      musicCustomNote.textContent = `当前本地曲目：${customName}`;
+      musicCustomNote.classList.remove('hidden');
+    } else {
+      musicCustomNote.classList.add('hidden');
+    }
+  }
+  updateAudioMasterIcon();
+});
+
+// Restore saved independent volume preferences
+try {
+  const savedBgm = Number(localStorage.getItem('pier_bgm_vol'));
+  const savedAmb = Number(localStorage.getItem('pier_amb_vol'));
+  if (Number.isFinite(savedBgm) && savedBgm >= 0 && savedBgm <= 100) {
+    sliderBgmVol.value = String(savedBgm);
+    labelBgmVol.textContent = `${savedBgm}%`;
+    bgm.setVolume(savedBgm / 100);
+  }
+  if (Number.isFinite(savedAmb) && savedAmb >= 0 && savedAmb <= 100) {
+    sliderAmbVol.value = String(savedAmb);
+    labelAmbVol.textContent = `${savedAmb}%`;
+    audio.setUserVolume(savedAmb / 100);
+  }
+} catch {
+  // ignore storage errors
+}
 
 function renderMySavedList(myMsgs) {
   if (!gbList) return;
@@ -399,11 +463,102 @@ btnRefill.addEventListener('click', () => {
 });
 
 btnAudio.addEventListener('click', () => {
-  const on = audio.toggle();
-  audioIcon.textContent = on ? '🔊' : '🔇';
-  if (on) {
-    showToast('已开启缓缓的海浪声与远方海鸥鸣叫');
+  const currentlyOn = audio.enabled || (bgm.playing && bgm.mode !== 'off');
+  const nextOn = !currentlyOn;
+  audio.setEnabled(nextOn);
+  bgm.setPlaying(nextOn);
+  updateAudioMasterIcon();
+  if (nextOn) {
+    const info = bgm.getActiveDisplayInfo();
+    showToast(bgm.mode === 'off' ? '已开启缓缓的海浪声与远方海鸥鸣叫' : `已开启海浪声与「${info.title}」 🎵`);
   }
+});
+
+// Floating Music Box interactions
+function closeMusicPopover() {
+  if (!musicPopover) return;
+  musicPopover.classList.add('hidden');
+  scheduleHudHide(HUD_IDLE_MS);
+}
+
+btnMusic.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isNowHidden = musicPopover.classList.toggle('hidden');
+  if (!isNowHidden) {
+    document.body.classList.remove('hud-idle');
+    if (hudIdleTimer) clearTimeout(hudIdleTimer);
+  } else {
+    scheduleHudHide(HUD_IDLE_MS);
+  }
+});
+
+document.addEventListener('pointerdown', (e) => {
+  if (!musicPopover.classList.contains('hidden')) {
+    if (!musicPopover.contains(e.target) && !btnMusic.contains(e.target)) {
+      closeMusicPopover();
+    }
+  }
+});
+
+btnMusicPlay.addEventListener('click', () => {
+  if (bgm.mode === 'off') {
+    bgm.setMode('auto');
+    if (!audio.enabled) audio.setEnabled(true);
+    return;
+  }
+  const nextPlay = !bgm.playing;
+  bgm.setPlaying(nextPlay);
+  if (nextPlay && !audio.enabled) {
+    audio.setEnabled(true);
+  }
+});
+
+document.querySelectorAll('[data-bgm]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const m = btn.dataset.bgm;
+    bgm.setMode(m);
+    if (!audio.enabled) audio.setEnabled(true);
+    const info = bgm.getActiveDisplayInfo();
+    showToast(
+      m === 'auto'
+        ? `已切换为随天色自动配乐：${info.title} 🎵`
+        : m === 'off'
+          ? '已切为纯海浪与海鸥环境音 🌊'
+          : `正在播放「${info.title}」 🎵`
+    );
+  });
+});
+
+btnMusicUpload.addEventListener('click', () => {
+  musicFileInput.click();
+});
+
+musicFileInput.addEventListener('change', () => {
+  const file = musicFileInput.files?.[0];
+  if (!file) return;
+  bgm.loadLocalFile(file);
+  if (!audio.enabled) audio.setEnabled(true);
+  showToast(`已载入本地音乐「${bgm.customName}」，正在码头循环播放 🎧`, 3400);
+  musicFileInput.value = '';
+});
+
+sliderBgmVol.addEventListener('input', () => {
+  const pct = Number(sliderBgmVol.value);
+  labelBgmVol.textContent = `${pct}%`;
+  bgm.setVolume(pct / 100);
+  try {
+    localStorage.setItem('pier_bgm_vol', String(pct));
+  } catch {}
+});
+
+sliderAmbVol.addEventListener('input', () => {
+  const pct = Number(sliderAmbVol.value);
+  labelAmbVol.textContent = `${pct}%`;
+  audio.setUserVolume(pct / 100);
+  if (pct > 0 && !audio.enabled) audio.setEnabled(true);
+  try {
+    localStorage.setItem('pier_amb_vol', String(pct));
+  } catch {}
 });
 
 const savedDraft = guestbook.loadDraft();
@@ -535,6 +690,10 @@ async function refreshGuestbook(force = false) {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (musicPopover && !musicPopover.classList.contains('hidden')) {
+      closeMusicPopover();
+      return;
+    }
     if (!replyModal.classList.contains('hidden')) {
       closeReplyModal();
       return;
@@ -681,6 +840,8 @@ function animate() {
   handFries.update(dt, elapsed, lookDeltaX, lookDeltaY);
   birdFlock.update(dt, elapsed, atmo, handFries, camera);
   audio.update(dt, atmo);
+  bgm.syncTimeOfDay(activeMinutes, state.liveWeather.sunriseMin, state.liveWeather.sunsetMin);
+  bgm.update(dt);
 
   renderer.render(scene, camera);
   guestbook.update(dt, camera);

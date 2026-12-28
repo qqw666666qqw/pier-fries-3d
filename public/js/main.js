@@ -212,17 +212,23 @@ const bgm = new BgmPlayer(({ mode, playing, customName, activeInfo }) => {
 
 // Restore saved independent volume preferences
 try {
-  const savedBgm = Number(localStorage.getItem('pier_bgm_vol'));
-  const savedAmb = Number(localStorage.getItem('pier_amb_vol'));
-  if (Number.isFinite(savedBgm) && savedBgm >= 0 && savedBgm <= 100) {
-    sliderBgmVol.value = String(savedBgm);
-    labelBgmVol.textContent = `${savedBgm}%`;
-    bgm.setVolume(savedBgm / 100);
+  const savedBgmRaw = localStorage.getItem('pier_bgm_vol');
+  const savedAmbRaw = localStorage.getItem('pier_amb_vol');
+  if (savedBgmRaw !== null) {
+    const savedBgm = Number(savedBgmRaw);
+    if (Number.isFinite(savedBgm) && savedBgm >= 0 && savedBgm <= 100) {
+      sliderBgmVol.value = String(savedBgm);
+      labelBgmVol.textContent = `${savedBgm}%`;
+      bgm.setVolume(savedBgm / 100);
+    }
   }
-  if (Number.isFinite(savedAmb) && savedAmb >= 0 && savedAmb <= 100) {
-    sliderAmbVol.value = String(savedAmb);
-    labelAmbVol.textContent = `${savedAmb}%`;
-    audio.setUserVolume(savedAmb / 100);
+  if (savedAmbRaw !== null) {
+    const savedAmb = Number(savedAmbRaw);
+    if (Number.isFinite(savedAmb) && savedAmb >= 0 && savedAmb <= 100) {
+      sliderAmbVol.value = String(savedAmb);
+      labelAmbVol.textContent = `${savedAmb}%`;
+      audio.setUserVolume(savedAmb / 100);
+    }
   }
 } catch {
   // ignore storage errors
